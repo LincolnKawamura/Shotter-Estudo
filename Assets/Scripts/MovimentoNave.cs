@@ -1,90 +1,125 @@
 using UnityEngine;
 using TMPro;
-using Unity.VisualScripting; // Nescessario para usar a UI de texto
 
 public class MovimentoNave : MonoBehaviour
 {
-    //Velocidade de movimento da nave
+    #region VARIÁVEIS DE CONFIGURAÇÃO
+
+    [Header("Movimentação")]
+    [Tooltip("Velocidade lateral da nave.")]
     public float Velocidade = 10f;
-    //limites da tela para a nave não fugir
+    [Tooltip("O ponto máximo que a nave pode ir para os lados.")]
     public float limiteHorizontal = 8f;
 
-    // ---------------------
-    // Esta variável vai receber o "molde" do laser que você criou
+    [Header("Combate")]
     public GameObject prefabLaser;
-    // Onde o laser vai aparecer (na frente da nave)
     public Transform pontoDisparo;
-    // ---------------------
+    [Space(5)] // Cria um pequeno respiro no Inspector
+    public float intervaloTiro = 0.2f;
+    private float tempoProximoTiro = 0f;
 
-    // --- SISTEMA DE VIDA ---
+    [Header("Sistema de Vida & UI")]
     public int vidaJogador = 3;
-    // ----------------------------
-
-    //Variavel para guardar o texto da tela
-    [Header("Interface")]
     public TextMeshProUGUI textoVidas;
+
+    [Header("Organização da Hierarchy")]
+    public Transform containerLaser;
+
+    #endregion
+
+    #region MÉTODOS NATIVOS (Start/Update)
 
     void Start()
     {
-        //garante que o texto comece mostrando a vida correta quando der play
         AtualizarTextoVida();
     }
 
     void Update()
     {
-        // 1. Ler o input do jogador (setas ou A/D)
+        // O Update agora é apenas um "índice". 
+        // Ele diz O QUE o código faz, mas não COMO faz.
+        ProcessarMovimento();
+        ProcessarTiro();
+    }
+
+    #endregion
+
+    #region LÓGICA DE MOVIMENTAÇÃO
+
+    void ProcessarMovimento()
+    {
         float moverHorizontal = Input.GetAxisRaw("Horizontal");
-
-        // 2. Calcular o movimento baseado na velocidade e no tempo (Time.deltaTime)
         Vector3 movimento = new Vector3(moverHorizontal, 0f, 0f) * Velocidade * Time.deltaTime;
-
-        // 3. Aplicar o movimento a posição da nave
         transform.Translate(movimento);
 
-        //4. Limitar a posição dentro da tela
+        AplicarLimitesDeTela();
+    }
+
+    void AplicarLimitesDeTela()
+    {
         float posicaoXClamped = Mathf.Clamp(transform.position.x, -limiteHorizontal, limiteHorizontal);
         transform.position = new Vector3(posicaoXClamped, transform.position.y, transform.position.z);
+    }
 
-        // "GetButtonDown" verifica se você apertou o botão uma vez. 
-        // "Fire1" é o padrão para a tecla 'Ctrl' esquerda ou o clique do mouse.
-        if (Input.GetButtonDown("Fire1"))
+    #endregion
+
+    #region LÓGICA DE COMBATE
+
+    void ProcessarTiro()
+    {
+        if (Input.GetButton("Fire1") && Time.time >= tempoProximoTiro)
         {
             Atirar();
-        }
-
-        void Atirar()
-        {
-            // O comando Instantiate cria a cópia do laser
-            // (O que criar, Onde criar, Com qual rotação)
-            Instantiate(prefabLaser, pontoDisparo.position, pontoDisparo.rotation);
-
-            Debug.Log("Laser disparado!");
+            tempoProximoTiro = Time.time + intervaloTiro;
         }
     }
 
-    // Esta função será chamada quando um meteoro tocar na nave
+    void Atirar()
+    {
+        if (containerLaser != null)
+        {
+            Instantiate(prefabLaser, pontoDisparo.position, pontoDisparo.rotation, containerLaser);
+        }
+        else
+        {
+            Instantiate(prefabLaser, pontoDisparo.position, pontoDisparo.rotation);
+        }
+    }
+
+    #endregion
+
+    #region SISTEMA DE DANO E INTERFACE
+
     public void ReceberDano()
     {
         vidaJogador--;
-        Debug.Log("Nave atingida! Vidas restantes: " + vidaJogador);
-
-        // Atualiza a tela sempre que tomar dano
         AtualizarTextoVida();
 
         if (vidaJogador <= 0)
         {
-            Debug.Log("Game Over!");
-            Destroy(gameObject); // Destrói a nave
+            Morrer();
         }
     }
 
-    // Função que muda a frase lá na tela do jogo
     void AtualizarTextoVida()
     {
-        //o "if" previne erros caso você esqueça de colocar o texto no inspector
         if (textoVidas != null)
         {
             textoVidas.text = "Vidas: " + vidaJogador.ToString();
         }
     }
+
+    void Morrer()
+    {
+        // Primeiro: Avisamos o gerente para mostrar a tela
+        if (GameManager.instance != null)
+        {
+            GameManager.instance.FinalizarJogo();
+        }
+
+        // Segundo: Destruímos a nave
+        Destroy(gameObject);
+    }
+
+    #endregion
 }

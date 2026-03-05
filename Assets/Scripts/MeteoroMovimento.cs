@@ -2,64 +2,62 @@ using UnityEngine;
 
 public class MeteoroMovimento : MonoBehaviour
 {
+    #region CONFIGURAÇÕES E VARIÁVEIS
+    [Header("Configurações de Pontuação")]
+    [Tooltip("Valor base de pontos. Será multiplicado pelo tamanho final do meteoro.")]
+    public int pontosBasePorTamanho = 10;
+
+    [Header("Movimentação e Limites")]
     public float velocidadeZ = 30f;
     private float zSpawn = 150f;
     private float zDestino = 50f;
 
+    [Header("Atributos do Meteoro")]
     public int vida = 1;
-    private float tamanhoInicial = 1f; // Começa sempre com tamanho 1
-    private float escalaFinal; // Será definida pelo SpawnManager
+    private float tamanhoInicial = 1f;
+    private float escalaFinal;
+    #endregion
 
-    // --- MUDANÇA AQUI ---
-    // Função para receber o tamanho final aleatório do SpawnManager
+    #region INICIALIZAÇÃO
     public void DefinirEscalaFinal(float novaEscalaFinal)
     {
         escalaFinal = novaEscalaFinal;
-        // Vida baseada no tamanho final que ele vai atingir
         vida = Mathf.RoundToInt(escalaFinal);
     }
-    // ---------------------
 
     void Start()
     {
-        transform.localScale = Vector3.one; // Começa pequeno (1, 1, 1)
+        transform.localScale = Vector3.one;
     }
+    #endregion
 
+    #region UPDATE E MOVIMENTO
     void Update()
     {
         transform.Translate(Vector3.back * velocidadeZ * Time.deltaTime);
 
-        // --- LÓGICA DE CRESCIMENTO ---
         float distanciaPercorrida = zSpawn - transform.position.z;
         float distanciaTotal = zSpawn - zDestino;
-
         float proporcao = Mathf.Clamp01(distanciaPercorrida / distanciaTotal);
 
-        // Cresce de 1 até a escalaFinal específica deste meteoro
         float tamanhoAtual = tamanhoInicial + (proporcao * (escalaFinal - tamanhoInicial));
 
         if (transform.position.z > zDestino)
         {
             transform.localScale = new Vector3(tamanhoAtual, tamanhoAtual, tamanhoAtual);
         }
-        // -----------------------------
 
         if (transform.position.z < -5f) Destroy(gameObject);
     }
+    #endregion
 
+    #region COLISÕES
     private void OnTriggerEnter(Collider other)
     {
-        // Verifica se colidiu com o Jogador
         if (other.gameObject.CompareTag("Player"))
         {
-            // Pega o script do jogador e chama a função de dano
             MovimentoNave nave = other.gameObject.GetComponent<MovimentoNave>();
-            if (nave != null)
-            {
-                nave.ReceberDano(); // Chama a função que criamos no script da nave
-            }
-
-            // Destrói o meteoro ao colidir
+            if (nave != null) nave.ReceberDano();
             Destroy(gameObject);
         }
 
@@ -67,11 +65,23 @@ public class MeteoroMovimento : MonoBehaviour
         {
             Destroy(other.gameObject);
             vida--;
+
             if (vida <= 0)
             {
-                Destroy(gameObject);
+                Morrer();
             }
         }
     }
 
+    void Morrer()
+    {
+        if (GameManager.instance != null)
+        {
+            // O cálculo que você pediu: Pontos Base * Tamanho Aleatório
+            int pontosFinais = Mathf.RoundToInt(pontosBasePorTamanho * escalaFinal);
+            GameManager.instance.AdicionarPontos(pontosFinais);
+        }
+        Destroy(gameObject);
+    }
+    #endregion
 }
